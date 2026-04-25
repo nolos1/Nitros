@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOLOS | الادارة</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Tajawal:wght@300;500;800&display=swap');
+
+        :root {
+            --bg: #020204;
+            --card: #08080e;
+            --main: #00f2ff;
+            --accent: #7000ff;
+            --red: #ff3c3c;
+            --green: #00ff88;
+        }
+
+        body {
+            background: var(--bg);
+            color: #fff;
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* الهيدر */
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--main);
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 20px -10px var(--main);
+        }
+
+        .admin-header h1 {
+            font-family: 'Orbitron';
+            font-size: 1.5rem;
+            margin: 0;
+            color: var(--main);
+            text-shadow: 0 0 10px var(--main);
+        }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .mini-stat {
+            background: var(--card);
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            border: 1px solid #1a1a25;
+        }
+
+        /* كرت الزائر */
+        .visitor-card {
+            background: var(--card);
+            border: 1px solid #1a1a25;
+            border-radius: 25px;
+            padding: 25px;
+            margin-bottom: 25px;
+            position: relative;
+            overflow: hidden;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .visitor-card::before {
+            content: 'LIVE DATA';
+            position: absolute;
+            top: 15px;
+            left: -30px;
+            background: var(--main);
+            color: #000;
+            font-size: 0.6rem;
+            font-weight: 900;
+            padding: 5px 40px;
+            transform: rotate(-45deg);
+            font-family: 'Orbitron';
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .info-item {
+            border-bottom: 1px solid #111;
+            padding-bottom: 8px;
+        }
+
+        .info-item .label {
+            display: block;
+            color: #444;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .info-item .val {
+            color: #ddd;
+            font-family: 'Orbitron', monospace;
+            font-size: 0.85rem;
+            word-break: break-all;
+        }
+
+        .device-box {
+            grid-column: span 2;
+            background: rgba(112, 0, 255, 0.05);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(112, 0, 255, 0.2);
+            margin-top: 5px;
+        }
+
+        .device-box .val { color: var(--accent); font-weight: bold; }
+
+        /* الأزرار */
+        .action-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: 'Tajawal';
+            transition: 0.3s;
+            font-size: 0.9rem;
+        }
+
+        .btn-map { background: #1a1a25; color: #fff; border: 1px solid #333; }
+        .btn-ban { background: var(--red); color: #fff; box-shadow: 0 5px 15px rgba(255, 60, 60, 0.2); }
+        .btn-unban { background: var(--green); color: #000; }
+
+        .empty-state {
+            text-align: center;
+            padding: 100px 0;
+            color: #222;
+            font-family: 'Orbitron';
+        }
+    </style>
+</head>
+<body>
+
+<div class="admin-header">
+    <h1>NOLOS INTEL V4</h1>
+    <button onclick="logout()" style="background:none; border:1px solid #222; color:#555; padding:5px 12px; border-radius:8px; cursor:pointer;">Logout</button>
+</div>
+
+<div class="stats-summary">
+    <div class="mini-stat">
+        <span style="color:#555; font-size:0.7rem;">TOTAL VISITORS</span>
+        <div id="total-count" style="font-family:Orbitron; font-size:1.5rem; color:var(--main);">0</div>
+    </div>
+    <div class="mini-stat">
+        <span style="color:#555; font-size:0.7rem;">SYSTEM STATUS</span>
+        <div id="sys-status" style="font-family:Orbitron; font-size:1.1rem; color:var(--green);">SECURED</div>
+    </div>
+</div>
+
+<div id="visitors-list">
+    </div>
+
+<script>
+    // حماية الصفحة بالباسورد حقك
+    if(localStorage.getItem('is_owner') !== 'true') window.location.href = "index.html";
+
+    function logout() {
+        localStorage.removeItem('is_owner');
+        window.location.href = "index.html";
+    }
+
+    function renderLogs() {
+        const container = document.getElementById('visitors-list');
+        const logs = JSON.parse(localStorage.getItem('v_logs') || '[]');
+        const isGlobalBanned = localStorage.getItem('is_banned') === 'true';
+        
+        document.getElementById('total-count').innerText = logs.length;
+        document.getElementById('sys-status').innerText = isGlobalBanned ? "ALERT: BANNED" : "SECURED";
+        document.getElementById('sys-status').style.color = isGlobalBanned ? "var(--red)" : "var(--green)";
+
+        if(logs.length === 0) {
+            container.innerHTML = '<div class="empty-state">NO DATA INTERCEPTED YET</div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        // نعرض الأحدث أولاً
+        logs.reverse().forEach((v, index) => {
+            container.innerHTML += `
+                <div class="visitor-card">
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="label">IP Address</span>
+                            <span class="val" style="color:var(--main)">${v.ip}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Location</span>
+                            <span class="val">${v.location}</span>
+                        </div>
+                        <div class="device-box">
+                            <span class="label">Hardware Details</span>
+                            <span class="val">${v.device}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">Screen Resolution</span>
+                            <span class="val">${v.resolution}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">CPU Cores</span>
+                            <span class="val">${v.cores} Threads</span>
+                        </div>
+                        <div class="info-item" style="grid-column: span 2;">
+                            <span class="label">Network Provider (ISP)</span>
+                            <span class="val">${v.isp}</span>
+                        </div>
+                        <div class="info-item" style="grid-column: span 2;">
+                            <span class="label">Time Captured</span>
+                            <span class="val" style="font-size:0.7rem; color:#666;">${v.time}</span>
+                        </div>
+                    </div>
+
+                    <div class="action-area">
+                        <button class="btn btn-map" onclick="window.open('https://www.google.com/maps?q=${v.location}')">Locate on Map</button>
+                        <button class="btn ${isGlobalBanned ? 'btn-unban' : 'btn-ban'}" onclick="toggleSystemBan()">
+                            ${isGlobalBanned ? 'UNBAN SYSTEM' : 'BAN VISITOR'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function toggleSystemBan() {
+        let current = localStorage.getItem('is_banned') === 'true';
+        localStorage.setItem('is_banned', !current);
+        alert(!current ? "تم طرد جميع المستخدمين وحظر النظام بنجاح!" : "تمت إعادة الصلاحيات لجميع المستخدمين");
+        renderLogs();
+    }
+
+    // تحديث تلقائي كل 10 ثواني لو في زوار جدد
+    setInterval(renderLogs, 10000);
+    renderLogs();
+</script>
+
+</body>
+</html>

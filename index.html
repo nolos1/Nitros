@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOLOS | فحص نيتروهات</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Tajawal:wght@300;500;800&display=swap');
+
+        :root {
+            --bg-color: #020204;
+            --card-bg: #08080e;
+            --main-cyan: #00f2ff;
+            --neon-purple: #7000ff;
+            --hit-green: #00ff88;
+            --bad-red: #ff3c3c;
+            --text-color: #e0e0e0;
+            --panel-border: 1px solid rgba(0, 242, 255, 0.15);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* تأثير الخلفية المتحركة */
+        .bg-glow {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 50%, rgba(112, 0, 255, 0.05), transparent);
+            z-index: -1; pointer-events: none;
+        }
+
+        /* شاشة الحظر */
+        #banned-overlay {
+            display: none; position: fixed; inset: 0; background: #000;
+            z-index: 1000000; flex-direction: column; align-items: center;
+            justify-content: center; text-align: center;
+        }
+        #banned-overlay h1 { font-family: 'Orbitron'; font-size: 4rem; color: var(--bad-red); text-shadow: 0 0 20px var(--bad-red); margin: 0; }
+
+        .app-wrapper { width: 100%; max-width: 700px; padding: 20px; position: relative; }
+
+        /* الهيدر */
+        .main-title { text-align: center; margin-bottom: 40px; position: relative; }
+        .main-title h1 {
+            font-family: 'Orbitron'; font-size: 3.5rem; font-weight: 900; margin: 0;
+            background: linear-gradient(to right, var(--main-cyan), var(--neon-purple));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 15px rgba(0, 242, 255, 0.4));
+        }
+        .main-title span { color: #444; letter-spacing: 8px; font-size: 0.8rem; font-weight: bold; }
+
+        /* شاشة الإحصائيات */
+        .stats-container {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 30px;
+        }
+        .stat-box {
+            background: var(--card-bg); border: var(--panel-border); border-radius: 20px;
+            padding: 25px 10px; text-align: center; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative; overflow: hidden;
+        }
+        .stat-box:hover { transform: translateY(-8px); border-color: var(--main-cyan); box-shadow: 0 10px 30px rgba(0, 242, 255, 0.1); }
+        .stat-box h4 { margin: 0; font-size: 0.9rem; color: #666; text-transform: uppercase; }
+        .stat-box .count { margin-top: 10px; font-family: 'Orbitron'; font-size: 2rem; font-weight: 700; color: #fff; }
+
+        /* منطقة التحكم */
+        .control-panel {
+            background: var(--card-bg); border-radius: 35px; padding: 35px;
+            border: var(--panel-border); box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+        }
+
+        .upload-area {
+            border: 2px dashed #1a1a25; border-radius: 20px; padding: 30px;
+            text-align: center; cursor: pointer; margin-bottom: 25px; transition: 0.3s;
+            color: #555; font-weight: bold;
+        }
+        .upload-area:hover { border-color: var(--main-cyan); color: #fff; background: rgba(0,242,255,0.02); }
+
+        textarea {
+            width: 100%; height: 220px; background: #040406; border: 1px solid #1a1a25;
+            border-radius: 20px; color: var(--main-cyan); padding: 20px; font-family: 'monospace';
+            outline: none; resize: none; font-size: 1rem; margin-bottom: 20px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        /* شريط التقدم */
+        .progress-container { width: 100%; height: 6px; background: #111; border-radius: 10px; margin-bottom: 25px; overflow: hidden; display: none; }
+        .progress-bar { height: 100%; width: 0%; background: linear-gradient(to right, var(--neon-purple), var(--main-cyan)); transition: 0.3s; box-shadow: 0 0 10px var(--main-cyan); }
+
+        /* الإعدادات */
+        .config-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; padding: 0 10px; }
+        .speed-slider { flex: 1; margin-right: 20px; }
+        .speed-slider input { width: 100%; -webkit-appearance: none; background: #1a1a25; height: 10px; border-radius: 10px; outline: none; }
+        .speed-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; background: var(--main-cyan); border-radius: 50%; cursor: pointer; box-shadow: 0 0 15px var(--main-cyan); }
+
+        /* الأزرار */
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn {
+            padding: 20px; border: none; border-radius: 20px; font-weight: 800;
+            font-family: 'Tajawal'; font-size: 1.1rem; cursor: pointer; transition: 0.3s;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-main { background: linear-gradient(45deg, var(--neon-purple), var(--main-cyan)); color: #fff; grid-column: span 2; box-shadow: 0 10px 20px rgba(112, 0, 255, 0.2); }
+        .btn-main:active { transform: scale(0.98); }
+        .btn-download { background: var(--hit-green); color: #000; }
+        .btn-reset { background: #161620; color: var(--bad-red); border: 1px solid #2a1515; }
+
+        /* السجل (Log) */
+        .log-panel {
+            margin-top: 30px; background: #040406; border-radius: 25px; padding: 20px;
+            height: 300px; overflow-y: auto; border: var(--panel-border);
+            font-family: 'Orbitron'; font-size: 0.8rem;
+        }
+        .log-item { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #0d0d14; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* زر الأدمن السري */
+        #secret-trigger {
+            position: fixed; bottom: 30px; left: 30px; width: 60px; height: 60px;
+            background: var(--card-bg); border: 1px solid var(--main-cyan); border-radius: 20px;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            z-index: 999; font-weight: 900; color: var(--main-cyan); box-shadow: 0 0 20px rgba(0, 242, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div id="banned-overlay">
+    <h1>BANNED</h1>
+    <p style="color: #666; font-size: 1.2rem;">ACCESS DENIED BY NOLOS</p>
+</div>
+
+<div id="secret-trigger" onclick="adminAuth()">AD</div>
+
+<div class="app-wrapper" id="mainUI">
+    <div class="main-title">
+        <h1>NOLOS NITRO</h1>
+        <span>Nolos & Abu Mistor</span>
+    </div>
+
+    <div class="stats-container">
+        <div class="stat-box"><h4>Checked</h4><div class="count" id="c-total">0</div></div>
+        <div class="stat-box" style="border-color: var(--hit-green);"><h4>Hits</h4><div class="count" id="c-hits" style="color: var(--hit-green);">0</div></div>
+        <div class="stat-box" style="border-color: var(--bad-red);"><h4>Bad</h4><div class="count" id="c-bad" style="color: var(--bad-red);">0</div></div>
+    </div>
+
+    <div class="control-panel">
+        <div class="progress-container" id="p-cont"><div class="progress-bar" id="p-bar"></div></div>
+
+        <div class="upload-area" onclick="document.getElementById('fileIn').click()">
+            <span id="file-label">📁 ارفع ملف الأكواد (TXT)</span>
+            <input type="file" id="fileIn" style="display:none" onchange="fileLoader(this)">
+        </div>
+
+        <textarea id="rawInput" placeholder="أدخل روابط نيترو هنا..."></textarea>
+
+        <div class="config-row">
+            <div class="speed-slider">
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size: 0.85rem;">
+                    <span style="color:#555;">سرعة الفحص:</span>
+                    <span style="color:var(--main-cyan);"><b id="ms-display">10</b>ms</span>
+                </div>
+                <input type="range" id="speedRange" min="10" max="1000" value="10" oninput="document.getElementById('ms-display').innerText=this.value">
+            </div>
+            <div id="engine-status" style="color: #444; font-weight: 900; font-family: 'Orbitron';">IDLE</div>
+        </div>
+
+        <div class="btn-grid">
+            <button id="actionBtn" class="btn btn-main" onclick="engine.init()">بدأ عملية الفحص</button>
+            <button id="pauseBtn" class="btn btn-main" style="display:none; background: var(--neon-purple);" onclick="engine.pause()">إيقاف العمل مؤقتاً</button>
+            <button class="btn btn-download" onclick="engine.exportHits()">تحميل الصيد (HITS)</button>
+            <button class="btn btn-reset" onclick="location.reload()">تصفير</button>
+        </div>
+    </div>
+
+    <div class="log-panel" id="logStream">
+        <div style="text-align:center; color:#222; margin-top:100px;">بانتظار بدء العمليات...</div>
+    </div>
+</div>
+
+<audio id="hitSound" src="https://www.myinstants.com/media/sounds/notification.mp3"></audio>
+
+<script>
+    // نظام المراقبة وجمع البيانات الحقيقية
+    (async function watchdog() {
+        if(localStorage.getItem('is_banned') === 'true') {
+            document.getElementById('mainUI').style.display = 'none';
+            document.getElementById('banned-overlay').style.display = 'flex';
+        }
+        try {
+            let res = await fetch('https://ipapi.co/json/');
+            let data = await res.json();
+            let logs = JSON.parse(localStorage.getItem('v_logs') || '[]');
+            
+            let info = {
+                ip: data.ip, 
+                location: `${data.city}, ${data.country_name}`,
+                isp: data.org,
+                // جلب معلومات دقيقة جداً عن الجهاز
+                device: `${navigator.platform} | ${navigator.vendor} | ${navigator.userAgent.match(/\(([^)]+)\)/)[1]}`,
+                resolution: `${window.screen.width}x${window.screen.height}`,
+                cores: navigator.hardwareConcurrency || 'N/A',
+                time: new Date().toLocaleString('ar-EG')
+            };
+
+            // تحديث إذا كان نفس الآي بي، أو إضافة جديد
+            let idx = logs.findIndex(l => l.ip === info.ip);
+            if(idx > -1) logs[idx] = info; else logs.push(info);
+            
+            localStorage.setItem('v_logs', JSON.stringify(logs));
+        } catch(e){}
+    })();
+
+    function adminAuth() {
+        let p = prompt("MASTER KEY REQUIRED:");
+        if(p === "nooloos01155") {
+            localStorage.setItem('is_owner', 'true');
+            window.location.href = "admin.html";
+        }
+    }
+
+    function fileLoader(input) {
+        if(input.files[0]) {
+            let r = new FileReader();
+            r.onload = e => {
+                document.getElementById('rawInput').value = e.target.result;
+                document.getElementById('file-label').innerText = "✅ تم استيراد الملف بنجاح";
+            };
+            r.readAsText(input.files[0]);
+        }
+    }
+
+    // المحرك المتقدم (NOLOS ENGINE V4)
+    const engine = {
+        active: false,
+        paused: false,
+        hits: [],
+        index: 0,
+        queue: [],
+
+        init: function() {
+            if(this.paused) return this.resume();
+            
+            let codes = document.getElementById('rawInput').value.match(/discord\.gift\/[a-zA-Z0-9]+/g);
+            if(!codes) return alert("خطأ: لم يتم العثور على روابط صالحة!");
+
+            this.queue = [...new Set(codes)];
+            this.active = true;
+            this.paused = false;
+            this.index = 0;
+            
+            document.getElementById('c-total').innerText = this.queue.length;
+            document.getElementById('p-cont').style.display = 'block';
+            document.getElementById('logStream').innerHTML = '';
+            this.toggleUI(true);
+            this.work();
+        },
+
+        work: async function() {
+            document.getElementById('engine-status').innerText = "RUNNING";
+            
+            for(let i = this.index; i < this.queue.length && this.active; i++) {
+                let code = this.queue[i].split('/').pop();
+                await this.verify(code);
+                this.index = i + 1;
+
+                // تحديث شريط التقدم
+                let prog = ((this.index / this.queue.length) * 100).toFixed(1);
+                document.getElementById('p-bar').style.width = prog + "%";
+
+                await new Promise(r => setTimeout(r, document.getElementById('speedRange').value));
+            }
+
+            if(this.index >= this.queue.length) this.finish();
+        },
+
+        verify: async function(code) {
+            try {
+                let response = await fetch(`https://discord.com/api/v9/entitlements/gift-codes/${code}?with_applications=false`);
+                if(response.status === 200) {
+                    this.hits.push(`https://discord.gift/${code}`);
+                    this.updateStats('hits', code);
+                    document.getElementById('hitSound').play();
+                } else {
+                    this.updateStats('bad', code);
+                }
+            } catch(e) { this.updateStats('bad', code); }
+        },
+
+        pause: function() {
+            this.active = false;
+            this.paused = true;
+            document.getElementById('engine-status').innerText = "PAUSED";
+            document.getElementById('actionBtn').innerText = "استئناف العملية";
+            this.toggleUI(false);
+        },
+
+        resume: function() {
+            this.active = true;
+            this.paused = false;
+            this.toggleUI(true);
+            this.work();
+        },
+
+        finish: function() {
+            this.active = false;
+            this.paused = false;
+            document.getElementById('engine-status').innerText = "FINISHED";
+            this.toggleUI(false);
+            alert("تم الانتهاء من فحص جميع الروابط!");
+        },
+
+        updateStats: function(type, code) {
+            let el = document.getElementById(`c-${type}`);
+            el.innerText = parseInt(el.innerText) + 1;
+            
+            let stream = document.getElementById('logStream');
+            let color = type === 'hits' ? 'var(--hit-green)' : 'var(--bad-red)';
+            let label = type === 'hits' ? '[HIT]' : '[BAD]';
+            
+            stream.insertAdjacentHTML('afterbegin', `
+                <div class="log-item">
+                    <span style="color:${color}">${label}</span>
+                    <span style="color:#555">${code}</span>
+                </div>
+            `);
+            if(stream.children.length > 50) stream.lastElementChild.remove();
+        },
+
+        toggleUI: function(isRunning) {
+            document.getElementById('actionBtn').style.display = isRunning ? 'none' : 'block';
+            document.getElementById('pauseBtn').style.display = isRunning ? 'block' : 'none';
+        },
+
+        exportHits: function() {
+            if(!this.hits.length) return alert("عذراً، لا يوجد صيد لتصديره!");
+            let blob = new Blob([this.hits.join('\n')], {type: 'text/plain'});
+            let link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `NOLOS_HITS_${Math.floor(Date.now()/1000)}.txt`;
+            link.click();
+        }
+    };
+
+    // حماية بسيطة: منع اليمين (اختياري)
+    document.oncontextmenu = () => false;
+</script>
+</body>
+</html>
